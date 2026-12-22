@@ -1,0 +1,163 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pop the Balloon</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f1faf0;color:#14352a;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:12px 0}
+h1{font-size:clamp(2rem,5vw,3.4rem)}
+header{position:sticky;top:0;background:#f8fdf7ee;border-bottom:2px solid #d5e2d5;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;z-index:2}
+main{max-width:1150px;margin:auto;padding:24px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:32px;margin-bottom:32px;align-items:stretch}
+.box{background:#fff;border:3px solid #14352a;border-bottom-width:9px;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.grid .box{margin:0}
+.art{padding:0;overflow:hidden;background:#bfe9ff}.art svg{width:100%;height:100%;min-height:220px}
+button,input{font:inherit;border:2px solid #14352a;border-radius:14px;padding:16px 20px}
+input{width:100%}
+button{font-weight:800;background:#00bd7e;color:#fff;border-bottom-width:5px;cursor:pointer}
+button.blue{background:#00a5f4}button.plain{background:#fff;color:#14352a}
+button:focus-visible{outline:4px solid #ffb703}
+.icon{font-size:2rem;width:62px;height:62px;border-radius:16px;border:2px solid #14352a;background:#00bd7e;display:grid;place-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#balloons{display:flex;flex-wrap:wrap;justify-content:center;gap:26px;padding:20px 0 70px}
+.b{width:110px;height:135px;border-radius:50%;background:var(--c);font-size:2rem;position:relative;animation:float 3s ease-in-out infinite;box-shadow:inset -12px -14px 0 #0002}
+.b:after{content:"";position:absolute;left:50%;top:100%;height:50px;border-left:2px solid #14352a}
+.b.pop{animation:pop .35s forwards}
+@keyframes float{50%{transform:translateY(-16px)}}@keyframes pop{to{transform:scale(2);opacity:0}}
+#wall{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
+.card{padding:18px 24px;border:2px solid #14352a;border-radius:18px;text-align:center;overflow-wrap:anywhere;max-width:100%}
+.card small{display:block;font-size:.85rem}
+@media(prefers-reduced-motion:reduce){.b{animation:none}}
+</style></head><body>
+<header><b>🎈 Pop the Balloon</b><button class="plain" id="snd">🔊 Sound On</button></header>
+<main><p id="status" role="status"></p>
+<div id="land">
+<div class="grid"><div><h1>Pop the Balloon: Ecosystem Challenge</h1><p>Solve five mystery riddles, answer on your own devices, and explore producers, consumers and decomposers in real time.</p></div>
+<div class="box art"><svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="340" cy="45" r="25" fill="#ffd23f"/><path fill="#fff" d="M50 55q5-30 35-15q30-15 35 15z"/><path fill="#63c552" d="M0 130Q100 80 200 130T400 120V220H0Z"/><path fill="#43b7e8" d="M180 130q60 30 0 55t20 35h90q-60-30-10-55t-60-40z"/><path fill="#7a4a28" d="M0 195h175v25H0zM300 195h100v25H300z"/><g font-size="38"><text x="30" y="150">🌳</text><text x="85" y="180">🐇</text><text x="315" y="155">🌲</text><text x="330" y="192">🍄</text><text x="230" y="90">🦅</text></g></svg></div></div>
+<div class="grid">
+<div class="box"><div class="icon" style="background:#00bfff">👥</div><h2>I am a Student</h2><p>Enter the 6-character code from your teacher’s screen or scan the QR code to join the class.</p>
+<label for="code">Game Code</label><input id="code" placeholder="E.G. ECO42A" maxlength="6"><label for="name">Your Name (optional)</label><input id="name" maxlength="30"><button class="blue" id="joinBtn">Join Room →</button></div>
+<div class="box"><div class="icon">🎓</div><h2>I am the Teacher</h2><p>Host a live room where only you can pop the five balloons, control submissions, and view student answer cards.</p><button id="teachBtn" style="margin-top:auto">+ Create Game Room</button></div></div></div>
+
+<div id="student" class="box" hidden><h2 id="sRiddle"></h2><button class="blue" id="ansBtn">ANSWER NOW</button>
+<div id="form" class="row"><input id="answer" maxlength="120" placeholder="Type your answer" aria-label="Your answer"><button id="send">Submit Answer</button></div><p id="msg" role="status"></p></div>
+
+<div id="teacher" hidden>
+<div class="box"><h2>Room code: <span id="roomCode"></span></h2><a id="link" style="overflow-wrap:anywhere"></a><div id="qr"></div></div>
+<div id="pick"><h2>Choose a balloon to reveal a mystery riddle!</h2><div id="balloons"></div></div>
+<div id="board" hidden><div class="box"><h2 id="tRiddle"></h2><p id="counts"></p><div class="row"><button class="plain" id="back">Back to Balloons</button><button id="toggle"></button><button class="plain" id="cloudBtn">Word cloud / cards</button><button class="plain" id="clear">Clear responses</button></div></div><div id="wall"></div></div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const R=["I am an animal that eats plants or plant parts. Who am I?",
+"I am an animal that hunts and eats other animals. Who am I?",
+"I eat both plants and other animals. Who am I?",
+"I make my own food using sunlight, water and carbon dioxide. Who am I?",
+"I feed on dead organisms and help break down organic matter. Who am I?"];
+const C=["#e63946","#f77f00","#2a9d4b","#1d6fd8","#8e44ad"];
+
+const $=id=>document.getElementById(id);
+let mq,room,uid=Math.random().toString(36).slice(2),cur=0,open=true,data={},cloud=false,sound=true,audio,last="0";
+const topic=k=>`popballoon-eco/${room}/${k}`;
+const fail=e=>$("status").textContent=e.message;
+const URLS=["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+let clients=[],stamp=0;const pending={},seen=new Set(),latest={};
+const online=()=>clients.filter(c=>c.connected).length;
+function showLink(){const n=online();$("status").textContent=n?`Connected ✓ (${n} of 3 servers)`:"Connecting… If this stays, try mobile data."}
+function pub(k,v,retain){if(retain)latest[k]=v;clients.forEach(c=>{if(c.connected)c.publish(topic(k),JSON.stringify(v),{qos:1,retain})})}
+function connect(keys,onMsg){
+  clients=URLS.map(u=>{
+    const c=mqtt.connect(u,{connectTimeout:8000});
+    c.on("connect",()=>{c.subscribe(keys.map(topic),{qos:1});for(const k in latest)c.publish(topic(k),JSON.stringify(latest[k]),{qos:1,retain:true});showLink()});
+    c.on("message",(t,p)=>{try{onMsg(t.split("/").pop(),JSON.parse(p))}catch(e){}});
+    c.on("close",showLink);c.on("error",()=>{});
+    return c;
+  });
+}
+if(location.protocol==="file:")$("status").textContent="This is a file on one device. Put it online first, or students cannot join.";
+function popSound(){
+  if(!sound)return;
+  audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  const buf=audio.createBuffer(1,audio.sampleRate*.15,audio.sampleRate),d=buf.getChannelData(0);
+  d.forEach((_,i)=>d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4));
+  const s=audio.createBufferSource();s.buffer=buf;s.connect(audio.destination);s.start();
+}
+$("snd").onclick=()=>{sound=!sound;$("snd").textContent=sound?"🔊 Sound On":"🔇 Sound Off"};
+function view(id){$("land").hidden=true;$(id).hidden=false;scrollTo(0,0)}
+
+$("joinBtn").onclick=()=>{
+  const c=$("code").value.trim().toUpperCase();
+  if(c.length!==6||/[^A-Z0-9]/.test(c)) return $("status").textContent="Enter the 6-character game code.";
+  room=c;$("joinBtn").disabled=true;$("status").textContent="Joining…";popSound();
+  let found=false;
+  setTimeout(()=>{if(!found){clients.forEach(c=>c.end(true));$("joinBtn").disabled=false;$("status").textContent="Room not found. Check the code, your internet and that the teacher’s page is open."}},8000);
+  connect(["state","ack"],(k,v)=>{
+    if(k==="ack"){if(pending[v.id])pending[v.id]();return}
+    if(v.n<stamp)return;stamp=v.n;
+    if(!found){found=true;view("student")}
+    const on=v.balloon!=="0";
+    if(v.balloon!==last){last=v.balloon;$("answer").value="";$("msg").textContent="";$("form").hidden=true;if(on)popSound()}
+    cur=on?v.balloon-1:0;open=v.open;
+    $("sRiddle").textContent=on?R[cur]:"Waiting for your teacher to pop a balloon…";
+    if(!open)$("form").hidden=true;
+    $("ansBtn").hidden=!on||!open||!$("form").hidden;
+    if(on&&!open)$("msg").textContent="Submissions are closed.";
+    else if($("msg").textContent==="Submissions are closed.")$("msg").textContent="";
+  });
+};
+$("ansBtn").onclick=()=>{$("form").hidden=false;$("ansBtn").hidden=true;$("answer").focus()};
+$("send").onclick=()=>{
+  const text=$("answer").value.trim();
+  if(!text) return $("msg").textContent="Type an answer first.";
+  if(!online()) return $("msg").textContent="Not sent. Check your internet and try again.";
+  const id=uid+Date.now();
+  $("send").disabled=true;$("msg").textContent="Sending…";
+  const done=ok=>{clearTimeout(timer);delete pending[id];$("send").disabled=false;
+    $("msg").textContent=ok?"Your answer has been submitted successfully!":"Your teacher’s screen did not confirm. Try again.";
+    if(ok)$("answer").value=""};
+  const timer=setTimeout(()=>done(false),8000);
+  pending[id]=()=>done(true);
+  pub("answers",{id,b:cur+1,text,name:$("name").value.trim(),uid},false);
+};
+const save=()=>localStorage.setItem("answers"+room,JSON.stringify(data));
+$("teachBtn").onclick=()=>{
+  view("teacher");
+  const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  room=localStorage.getItem("myRoom")||Array.from({length:6},()=>A[Math.random()*A.length|0]).join("");
+  localStorage.setItem("myRoom",room);
+  data=JSON.parse(localStorage.getItem("answers"+room)||"{}");
+  const url=location.origin+location.pathname+"?room="+room;
+  $("roomCode").textContent=room;$("link").textContent=$("link").href=url;
+  if(window.QRCode)new QRCode($("qr"),{text:url,width:170,height:170});
+  showLink();
+  setState("0",false);
+  connect(["answers"],(k,a)=>{
+    if(!open||a.b!==cur+1||$("board").hidden||typeof a.text!=="string")return;
+    if(!seen.has(a.id)){seen.add(a.id);(data[a.b]=data[a.b]||[]).push({text:a.text.slice(0,120),name:String(a.name||"").slice(0,30),uid:a.uid});save();wall()}
+    pub("ack",{id:a.id},false);
+  });
+};
+function setState(balloon,o){open=o;pub("state",{balloon,open:o,n:Date.now()},true)}
+function wall(){
+  const list=data[cur+1]||[];
+  $("tRiddle").textContent=R[cur];$("toggle").textContent=open?"Close submissions":"Open submissions";
+  $("counts").textContent=`Students submitted: ${new Set(list.map(a=>a.uid)).size}. Answers: ${list.length}`;
+  let items=list.map(a=>[a.text,a.name||"Anonymous",1.3]);
+  if(cloud){const n={};list.forEach(a=>{const k=a.text.toLowerCase();n[k]=(n[k]||0)+1});items=Object.entries(n).map(([k,v])=>[k,"×"+v,Math.min(1+v*.4,3.5)])}
+  $("wall").replaceChildren(...items.map(([text,sub,size],i)=>{
+    const d=document.createElement("div"),m=document.createElement("small");
+    d.className="card";d.textContent=text;m.textContent=sub;d.append(m);
+    d.style.fontSize=size+"rem";d.style.background=["#ffd6e0","#fff3b0","#caffbf","#bde0fe","#e2cfff"][i%5];return d}));
+  if(!items.length)$("wall").textContent="Waiting for answers…";
+}
+R.forEach((_,i)=>{
+  const b=document.createElement("button");b.className="b";b.textContent=i+1;b.style.setProperty("--c",C[i]);b.style.animationDelay=-i*.6+"s";
+  b.onclick=()=>{popSound();b.classList.add("pop");setTimeout(()=>{b.classList.remove("pop");cur=i;setState(String(i+1),true);$("pick").hidden=true;$("board").hidden=false;wall()},350)};
+  $("balloons").append(b);
+});
+$("back").onclick=()=>{setState("0",false);$("board").hidden=true;$("pick").hidden=false};
+$("toggle").onclick=()=>{setState(String(cur+1),!open);wall()};
+$("cloudBtn").onclick=()=>{cloud=!cloud;wall()};
+$("clear").onclick=()=>{if(confirm("Clear all answers for this riddle?")){delete data[cur+1];save();wall()}};
+$("code").value=new URLSearchParams(location.search).get("room")||"";
+</script></body></html>
